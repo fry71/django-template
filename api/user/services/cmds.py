@@ -60,8 +60,6 @@ class UpdateUserCmd:
     email: str | Unset = UNSET
     first_name: str | Unset = UNSET
     last_name: str | Unset = UNSET
-    is_staff: bool | Unset = UNSET
-    is_active: bool | Unset = UNSET
     # Nullable column -> an explicit ``None`` clears it.
     patronymic: str | Unset | None = UNSET
 
@@ -184,6 +182,7 @@ class DeleteMessageCmd:
 class ListMessagesQuery:
     """Filters for a paginated message list."""
 
+    user_id: int
     room_id: int | None = None
     search: str | None = None
     sort: Literal["asc", "desc"] | None = None

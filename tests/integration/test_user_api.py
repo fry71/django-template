@@ -205,6 +205,36 @@ class TestUserApi:
         )
         assert still_there.json()["first_name"] == user_data["first_name"]
 
+    async def test_update_user_cannot_change_privilege_flags(
+        self, dmr_async_client, user_data: dict[str, str]
+    ) -> None:
+        await _register_user(dmr_async_client, user_data)
+        token = await _get_token(
+            dmr_async_client,
+            user_data["username"],
+            user_data["password"],
+        )
+        me = await dmr_async_client.get(
+            "/api/user/me",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        user_id = me.json()["id"]
+
+        resp = await dmr_async_client.put(
+            f"/api/user/users/{user_id}",
+            data={"is_staff": True, "is_active": False},
+            content_type="application/json",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code in (400, 422)
+
+        still_me = await dmr_async_client.get(
+            "/api/user/me",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert still_me.json()["is_staff"] is False
+        assert still_me.json()["is_active"] is True
+
     async def test_update_user_duplicate_email(
         self, dmr_async_client, user_data: dict[str, str], user_data2
     ) -> None:
@@ -434,6 +464,50 @@ class TestUserApi:
         )
         assert resp.status_code == 200
         assert len(resp.json()["page"]) >= 1
+
+    async def test_get_messages_excludes_unjoined_rooms(
+        self,
+        dmr_async_client,
+        user_data: dict[str, str],
+        user_data2: dict[str, str],
+    ) -> None:
+        await _register_user(dmr_async_client, user_data)
+        await _register_user(dmr_async_client, user_data2)
+        token1 = await _get_token(
+            dmr_async_client,
+            user_data["username"],
+            user_data["password"],
+        )
+        token2 = await _get_token(
+            dmr_async_client,
+            user_data2["username"],
+            user_data2["password"],
+        )
+        foreign_room_id = await _create_room(dmr_async_client, token2)
+        await dmr_async_client.post(
+            "/api/user/messages",
+            data={"room_id": foreign_room_id, "content": "foreign secret"},
+            content_type="application/json",
+            headers={"Authorization": f"Bearer {token2}"},
+        )
+
+        headers = {"Authorization": f"Bearer {token1}"}
+        all_messages = await dmr_async_client.get(
+            "/api/user/messages",
+            headers=headers,
+        )
+        assert all_messages.status_code == 200
+        assert all(
+            message["content"] != "foreign secret"
+            for message in all_messages.json()["page"]
+        )
+
+        foreign_messages = await dmr_async_client.get(
+            f"/api/user/messages?room_id={foreign_room_id}",
+            headers=headers,
+        )
+        assert foreign_messages.status_code == 200
+        assert foreign_messages.json()["page"] == []
 
     async def test_message_cursor_pagination(
         self, dmr_async_client, user_data: dict[str, str]

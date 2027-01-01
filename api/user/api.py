@@ -397,7 +397,10 @@ class MessageListController(BaseAsyncController):
         """
         paginator = CursorPaginator(
             message_service.message_queryset(
-                mappers.list_messages_query(parsed_query),
+                mappers.list_messages_query(
+                    parsed_query,
+                    user_id=_current_user_id(self),
+                ),
             ),
             per_page=parsed_query.limit,
         )

@@ -59,13 +59,13 @@ _NOT_NULLABLE_UPDATE_FIELDS = (
     "email",
     "first_name",
     "last_name",
-    "is_staff",
-    "is_active",
 )
 
 
 class UserUpdateIn(BaseModel):
     """Input for partial user update."""
+
+    model_config = ConfigDict(extra="forbid")
 
     username: str | None = _field(
         "Unique username",
@@ -77,8 +77,6 @@ class UserUpdateIn(BaseModel):
     first_name: str | None = _field("First name", default=None)
     last_name: str | None = _field("Last name", default=None)
     patronymic: str | None = _field("Patronymic", default=None)
-    is_staff: bool | None = _field("Staff flag", default=None)
-    is_active: bool | None = _field("Active flag", default=None)
 
     @field_validator(*_NOT_NULLABLE_UPDATE_FIELDS)
     @classmethod
