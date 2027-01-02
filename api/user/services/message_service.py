@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from asgiref.sync import sync_to_async
 from django.db import transaction
 
-from api.user.models import ChatRoom, Message
+from api.user.models import ChatRoom, Message, RoomMembership
 from api.user.services.cmds import (
     CreateMessageCmd,
     DeleteMessageCmd,
@@ -28,15 +28,22 @@ _SORT_ORDER: Mapping[str, str] = MappingProxyType({"asc": "id", "desc": "-id"})
 _DEFAULT_ORDER = "-id"
 
 
-def message_queryset(query: ListMessagesQuery | None = None) -> QuerySet[Message]:
+def message_queryset(query: ListMessagesQuery) -> QuerySet[Message]:
     """Return base message queryset with select_related to avoid N+1.
 
     Returns a lazy QuerySet — the API layer decides how to serialize it.
     """
-    criteria = query or ListMessagesQuery()
+    criteria = query
     order_by = _SORT_ORDER.get(criteria.sort or "", _DEFAULT_ORDER)
 
-    qs: QuerySet[Message] = Message.objects.select_related("sender").order_by(order_by)
+    member_room_ids = RoomMembership.objects.filter(
+        user_id=criteria.user_id,
+    ).values("room_id")
+    qs: QuerySet[Message] = (
+        Message.objects.select_related("sender")
+        .filter(room_id__in=member_room_ids)
+        .order_by(order_by)
+    )
     if criteria.room_id is not None:
         qs = qs.filter(room_id=criteria.room_id)
     if criteria.search:
